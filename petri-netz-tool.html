@@ -1,0 +1,2441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Petri-Netz Tool</title>
+<style>
+:root {
+  --bg: #fafafa;
+  --surface: #ffffff;
+  --border: #d1d5db;
+  --border-soft: #e5e7eb;
+  --text: #1f2937;
+  --text-muted: #6b7280;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-soft: #dbeafe;
+  --danger: #dc2626;
+  --danger-soft: #fee2e2;
+  --warn: #d97706;
+  --warn-soft: #fef3c7;
+  --good: #16a34a;
+  --good-soft: #d1fae5;
+  --shadow: 0 4px 12px rgba(0,0,0,0.08);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 14px;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* =========================================================
+   UNIFIED BUTTONS
+   ========================================================= */
+.btn {
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.2;
+  transition: background 0.1s, border-color 0.1s;
+}
+.btn:hover { background: #f3f4f6; }
+.btn.primary { background: var(--primary); color: white; border-color: var(--primary); }
+.btn.primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+.btn.danger { background: var(--danger-soft); color: #991b1b; border-color: #fecaca; }
+.btn.danger:hover { background: #fecaca; }
+.btn.subtle { background: transparent; border-color: transparent; color: var(--text-muted); }
+.btn.subtle:hover { background: rgba(0,0,0,0.05); color: var(--text); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn:disabled:hover { background: var(--surface); }
+.btn .kbd-hint {
+  font-size: 10px;
+  color: inherit;
+  opacity: 0.7;
+  padding: 1px 4px;
+  background: rgba(0,0,0,0.08);
+  border-radius: 3px;
+  font-family: ui-monospace, monospace;
+}
+.btn.primary .kbd-hint { background: rgba(255,255,255,0.2); }
+
+button:focus-visible, input:focus-visible, [contenteditable]:focus-visible, select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 5px;
+}
+
+/* =========================================================
+   HEADER
+   ========================================================= */
+#header {
+  padding: 8px 14px;
+  background: var(--text);
+  color: white;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+#header .title { font-weight: 600; font-size: 14px; letter-spacing: 0.02em; }
+#header #net-name {
+  background: rgba(255,255,255,0.08);
+  padding: 5px 9px;
+  border-radius: 5px;
+  outline: none;
+  min-width: 120px;
+  border: 1px solid transparent;
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+}
+#header #net-name:hover { background: rgba(255,255,255,0.14); }
+#header #net-name:focus { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.3); }
+#header .actions { display: flex; gap: 4px; margin-left: auto; align-items: center; }
+#header .actions .btn {
+  background: rgba(255,255,255,0.08);
+  border-color: transparent;
+  color: white;
+  padding: 7px 11px;
+  font-size: 12px;
+  min-height: 32px;
+}
+#header .actions .btn:hover { background: rgba(255,255,255,0.18); }
+#header .actions .btn:disabled { opacity: 0.35; }
+#header .mode-toggle {
+  display: flex;
+  gap: 2px;
+  margin-left: 8px;
+  padding: 2px;
+  background: rgba(0,0,0,0.35);
+  border-radius: 7px;
+}
+#header .mode-toggle .btn {
+  background: transparent;
+  padding: 5px 12px;
+  font-size: 12px;
+  min-height: 26px;
+}
+#header .mode-toggle .btn.active { background: var(--primary); }
+#header .mode-toggle .btn.active:hover { background: var(--primary-hover); }
+#header .sep { width: 1px; height: 22px; background: rgba(255,255,255,0.2); margin: 0 4px; }
+
+/* =========================================================
+   LAYOUT
+   ========================================================= */
+main { flex: 1; display: flex; min-height: 0; }
+
+/* =========================================================
+   TOOLBAR (left rail)
+   ========================================================= */
+#toolbar {
+  width: 60px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.tool-btn {
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 9px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 0;
+  color: var(--text);
+}
+.tool-btn:hover { background: #f3f4f6; }
+.tool-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+.tool-btn:disabled { opacity: 0.32; cursor: not-allowed; }
+.tool-btn:disabled:hover { background: var(--surface); }
+.tool-btn svg { width: 22px; height: 22px; }
+.tool-btn .badge {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  font-size: 9px;
+  font-family: ui-monospace, monospace;
+  color: var(--text-muted);
+  background: rgba(0,0,0,0.07);
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-weight: 700;
+  pointer-events: none;
+  line-height: 1.2;
+}
+.tool-btn.active .badge { background: rgba(255,255,255,0.25); color: white; }
+#toolbar .divider { height: 1px; background: var(--border-soft); margin: 6px 4px; }
+
+/* =========================================================
+   CANVAS
+   ========================================================= */
+#canvas-container {
+  flex: 1;
+  background:
+    radial-gradient(circle, #e5e7eb 1px, transparent 1px) 0 0 / 24px 24px,
+    var(--bg);
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  transition: background-color 0.15s;
+}
+#canvas-container.simulate-mode {
+  background:
+    radial-gradient(circle, #fde68a 1px, transparent 1px) 0 0 / 24px 24px,
+    #fffbeb;
+}
+#editor { width: 100%; height: 100%; display: block; cursor: default; }
+#editor.tool-place, #editor.tool-transition { cursor: crosshair; }
+#editor.tool-arc { cursor: cell; }
+#editor.tool-delete { cursor: not-allowed; }
+#editor.tool-token { cursor: pointer; }
+#editor.mode-simulate { cursor: default; }
+#editor.panning { cursor: grabbing !important; }
+
+.canvas-controls {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  display: flex;
+  gap: 3px;
+  background: var(--surface);
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  z-index: 5;
+}
+.canvas-controls .btn { padding: 5px 9px; font-size: 12px; border-color: transparent; }
+.canvas-controls .btn:hover { background: #f3f4f6; }
+.canvas-mode-badge {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  background: var(--warn-soft);
+  color: #92400e;
+  padding: 5px 12px;
+  border-radius: 14px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  display: none;
+  z-index: 5;
+  box-shadow: var(--shadow);
+}
+#canvas-container.simulate-mode .canvas-mode-badge { display: block; }
+
+/* =========================================================
+   SVG NODES + ARCS
+   ========================================================= */
+.node circle, .node rect { fill: white; stroke: var(--text); stroke-width: 2; }
+.node.place circle { cursor: pointer; }
+.node.transition rect { fill: var(--text); cursor: pointer; }
+.node.selected circle, .node.selected rect { stroke: var(--primary); stroke-width: 3; }
+.node.arc-start circle, .node.arc-start rect { stroke: var(--warn); stroke-width: 3; stroke-dasharray: 4 3; }
+.node.transition.enabled rect { fill: var(--good); stroke: var(--good); }
+.node.transition.enabled:hover rect { fill: #15803d; stroke: #15803d; }
+.node.transition.dead-self-loop rect { stroke: var(--danger); stroke-dasharray: 4 3; }
+.token { fill: var(--text); stroke: none; pointer-events: none; }
+.node-label {
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  fill: var(--text);
+  pointer-events: none;
+  user-select: none;
+  font-weight: 500;
+}
+.fire-glyph {
+  fill: white;
+  font-family: -apple-system, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: none;
+  text-anchor: middle;
+}
+.shortcut-hint {
+  fill: white;
+  font-family: ui-monospace, monospace;
+  font-size: 9px;
+  font-weight: 700;
+  pointer-events: none;
+  text-anchor: middle;
+  opacity: 0.85;
+}
+.arc { stroke: var(--text); stroke-width: 1.5; fill: none; }
+.arc.ghost { stroke: var(--primary); stroke-width: 2; stroke-dasharray: 6 4; fill: none; pointer-events: none; }
+.arc-hit { stroke: transparent; stroke-width: 14; fill: none; cursor: pointer; }
+
+/* Inline rename input (foreignObject) */
+.inline-rename {
+  width: 100%;
+  height: 100%;
+  border: 2px solid var(--primary);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  text-align: center;
+  outline: none;
+  background: white;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+}
+
+/* =========================================================
+   SIDE PANEL
+   ========================================================= */
+#sidepanel {
+  width: 320px;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  padding: 14px;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+#sidepanel h3 {
+  margin: 0 0 10px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+#sidepanel h4 { margin: 14px 0 4px; font-size: 12px; color: var(--text); font-weight: 600; }
+#sidepanel label { display: block; margin: 10px 0 3px; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+#sidepanel input[type=text] {
+  width: 100%;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+}
+#sidepanel .row { display: flex; justify-content: space-between; align-items: baseline; padding: 3px 0; font-size: 13px; gap: 8px; }
+#sidepanel .row .key { color: var(--text-muted); font-size: 12px; }
+#sidepanel .row .val { font-family: ui-monospace, monospace; font-size: 12px; }
+#sidepanel .btn { margin-right: 4px; margin-top: 6px; }
+#sidepanel .warn {
+  color: #92400e;
+  background: var(--warn-soft);
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  margin: 8px 0;
+  border-left: 3px solid var(--warn);
+  line-height: 1.4;
+}
+#sidepanel .marking-display {
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  padding: 9px 11px;
+  background: var(--bg);
+  border: 1px solid var(--border-soft);
+  border-radius: 5px;
+  word-break: break-all;
+}
+#sidepanel .enabled-list { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-direction: column; gap: 4px; }
+#sidepanel .enabled-list .btn {
+  width: 100%;
+  margin: 0;
+  justify-content: space-between;
+  font-family: ui-monospace, monospace;
+}
+#sidepanel .empty-msg { color: var(--text-muted); font-size: 12px; padding: 6px 0; }
+#sidepanel .checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  cursor: pointer;
+  padding: 6px 0;
+}
+#sidepanel .checkbox-row input { margin: 0; cursor: pointer; }
+#sidepanel .checkbox-row span { font-size: 13px; color: var(--text); }
+#sidepanel .button-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
+
+/* =========================================================
+   BOTTOM PANEL
+   ========================================================= */
+#bottom-panel {
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  transition: height 0.2s ease;
+  height: 340px;
+}
+#bottom-panel[data-collapsed="true"] { height: 38px; }
+#rg-toolbar {
+  padding: 5px 10px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border-bottom: 1px solid var(--border-soft);
+  flex-shrink: 0;
+  height: 38px;
+}
+#rg-toolbar .panel-title { font-weight: 600; font-size: 13px; margin: 0 8px; }
+#rg-toolbar .btn { padding: 5px 10px; font-size: 12px; min-height: 28px; }
+#rg-toolbar label { font-size: 12px; display: flex; align-items: center; gap: 4px; color: var(--text-muted); cursor: pointer; }
+#rg-toolbar select { padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; font-size: 12px; font-family: inherit; }
+#rg-toolbar .spacer { flex: 1; }
+#rg-toolbar .info { font-size: 12px; color: var(--text-muted); }
+#bottom-panel[data-collapsed="true"] #rg-container { display: none; }
+#collapse-btn { padding: 3px 6px; font-size: 14px; line-height: 1; }
+#collapse-btn .chevron { display: inline-block; transition: transform 0.2s; }
+#bottom-panel[data-collapsed="true"] #collapse-btn .chevron { transform: rotate(180deg); }
+#rg-container { flex: 1; display: flex; min-height: 0; }
+#rg-canvas { flex: 1; background: var(--bg); }
+#rg-canvas.empty {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+#rg-stats {
+  width: 260px;
+  padding: 12px 14px;
+  border-left: 1px solid var(--border-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  overflow-y: auto;
+}
+#rg-stats h3 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-muted); font-weight: 700; }
+#rg-stats .stat { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
+#rg-stats .stat .v { font-family: ui-monospace, monospace; font-weight: 600; }
+#rg-stats .warn { color: var(--warn); }
+#rg-stats .good { color: var(--good); }
+#rg-stats .bad { color: var(--danger); }
+#rg-stats .hint { font-size: 11px; color: var(--text-muted); margin-top: 10px; line-height: 1.4; padding-top: 10px; border-top: 1px solid var(--border-soft); }
+
+/* =========================================================
+   DIALOG
+   ========================================================= */
+dialog {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 20px;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+  max-width: 600px;
+  font-family: inherit;
+  color: var(--text);
+}
+dialog::backdrop { background: rgba(0,0,0,0.4); backdrop-filter: blur(2px); }
+dialog h3 { margin: 0 0 12px; font-size: 16px; }
+dialog h4 { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-muted); font-weight: 700; }
+dialog p { margin: 0 0 8px; font-size: 13px; color: var(--text-muted); }
+dialog .place-list {
+  margin: 12px 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 4px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 10px;
+  background: var(--bg);
+  border-radius: 6px;
+  border: 1px solid var(--border-soft);
+}
+dialog .place-list label { display: flex; align-items: center; gap: 6px; font-family: ui-monospace, monospace; font-size: 12px; cursor: pointer; padding: 2px 4px; border-radius: 3px; }
+dialog .place-list label:hover { background: white; }
+dialog .place-list label small { color: #9ca3af; font-size: 10px; }
+dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+dialog .result {
+  margin-top: 12px;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  word-break: break-word;
+  padding: 10px 12px;
+  background: var(--bg);
+  border-radius: 5px;
+  min-height: 38px;
+  line-height: 1.5;
+}
+
+.kbd-table {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  font-size: 13px;
+  margin: 6px 0 4px;
+}
+.kbd-table .key kbd {
+  font-family: ui-monospace, monospace;
+  background: #f3f4f6;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  padding: 1px 6px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.kbd-table .key kbd + kbd { margin-left: 2px; }
+.kbd-table .desc { color: var(--text); align-self: center; }
+
+/* =========================================================
+   BANNER
+   ========================================================= */
+.banner-warn {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--warn-soft);
+  color: #92400e;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  box-shadow: var(--shadow);
+  z-index: 1000;
+  animation: bannerIn 0.18s ease;
+  max-width: 70%;
+}
+.banner-warn.error { background: var(--danger-soft); color: #991b1b; }
+.banner-warn.info { background: var(--primary-soft); color: #1e40af; }
+.banner-warn.success { background: var(--good-soft); color: #065f46; }
+@keyframes bannerIn {
+  from { transform: translate(-50%, -10px); opacity: 0; }
+  to { transform: translate(-50%, 0); opacity: 1; }
+}
+</style>
+</head>
+<body>
+
+<div id="header">
+  <span class="title">Petri-Netz Tool</span>
+  <span id="net-name" contenteditable="true" spellcheck="false">untitled</span>
+  <div class="actions">
+    <button class="btn" data-action="undo" title="Undo (⌘Z / Ctrl+Z)" aria-label="Undo">↶ Undo</button>
+    <button class="btn" data-action="redo" title="Redo (⇧⌘Z / Ctrl+Shift+Z)" aria-label="Redo">↷ Redo</button>
+    <div class="sep"></div>
+    <button class="btn" data-action="new" title="New net" aria-label="New net">New</button>
+    <button class="btn" data-action="import" title="Import a JSON net" aria-label="Import JSON">Import</button>
+    <button class="btn" data-action="export-json" title="Export net + reachability graph as JSON" aria-label="Export JSON">JSON</button>
+    <button class="btn" data-action="export-dot" title="Export reachability graph as Graphviz DOT" aria-label="Export DOT">DOT</button>
+    <button class="btn" data-action="export-tikz" title="Export reachability graph as TikZ for LaTeX" aria-label="Export TikZ">TikZ</button>
+    <div class="mode-toggle">
+      <button class="btn active" data-mode="edit" title="Edit mode" aria-label="Edit mode">Edit</button>
+      <button class="btn" data-mode="simulate" title="Simulate mode (Space)" aria-label="Simulate mode">Simulate</button>
+    </div>
+  </div>
+</div>
+
+<main>
+  <aside id="toolbar" role="toolbar" aria-label="Editor tools">
+    <button class="tool-btn active" data-tool="select" title="Select / move (S)" aria-label="Select tool">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3 L5 18 L9 14 L11.5 19 L14 18 L11.5 13 L17.5 12 Z"/></svg>
+      <span class="badge">S</span>
+    </button>
+    <button class="tool-btn" data-tool="place" title="Add place (P)" aria-label="Add place tool">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>
+      <span class="badge">P</span>
+    </button>
+    <button class="tool-btn" data-tool="transition" title="Add transition (T)" aria-label="Add transition tool">
+      <svg viewBox="0 0 24 24" fill="currentColor"><rect x="9" y="3" width="6" height="18" rx="1"/></svg>
+      <span class="badge">T</span>
+    </button>
+    <button class="tool-btn" data-tool="arc" title="Add arc (A) — click source then target, or drag" aria-label="Add arc tool">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12 H20 M14 6 L20 12 L14 18"/></svg>
+      <span class="badge">A</span>
+    </button>
+    <button class="tool-btn" data-tool="token" title="Toggle initial token on place (M)" aria-label="Toggle token tool">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
+      <span class="badge">M</span>
+    </button>
+    <button class="tool-btn" data-tool="delete" title="Delete (D)" aria-label="Delete tool">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6 L18 18 M18 6 L6 18"/></svg>
+      <span class="badge">D</span>
+    </button>
+    <div class="divider"></div>
+    <button class="tool-btn" id="auto-layout-btn" title="Auto-layout the net" aria-label="Auto layout">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M7.5 5 L16.5 5 M5 7.5 L5 16.5 M19 7.5 L19 16.5 M7.5 19 L16.5 19"/></svg>
+    </button>
+    <button class="tool-btn" id="help-btn" title="Keyboard shortcuts (?)" aria-label="Help">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9 9.5 a3 3 0 1 1 4 2.8 c-.8.4-1 1-1 1.7 M12 17.5 v.1" stroke-linecap="round"/></svg>
+    </button>
+  </aside>
+
+  <div id="canvas-container">
+    <svg id="editor" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#1f2937"/>
+        </marker>
+        <marker id="arrowhead-ghost" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/>
+        </marker>
+      </defs>
+      <g id="viewport">
+        <g id="arcs-layer"></g>
+        <g id="nodes-layer"></g>
+        <g id="overlay-layer"></g>
+      </g>
+    </svg>
+    <div class="canvas-mode-badge">SIMULATING</div>
+    <div class="canvas-controls">
+      <button class="btn" id="fit-btn" title="Fit to content (F)" aria-label="Fit to content">⤢ Fit</button>
+      <button class="btn" id="reset-view-btn" title="Reset view (0)" aria-label="Reset view">⌂ 1:1</button>
+    </div>
+  </div>
+
+  <aside id="sidepanel"></aside>
+</main>
+
+<section id="bottom-panel" data-collapsed="false">
+  <div id="rg-toolbar">
+    <button class="btn subtle" id="collapse-btn" title="Collapse / expand reachability panel" aria-label="Collapse panel"><span class="chevron">▾</span></button>
+    <span class="panel-title">Reachability graph</span>
+    <button class="btn primary" id="rg-compute" title="Compute (G)">Compute <span class="kbd-hint">G</span></button>
+    <button class="btn" id="rg-search" title="Find shortest firing sequence to a target marking">Search…</button>
+    <label><input type="checkbox" id="rg-highlight-deadlocks" checked> Highlight deadlocks</label>
+    <label>Layout:
+      <select id="rg-layout" aria-label="Reachability graph layout">
+        <option value="top-down">top-down</option>
+        <option value="left-right">left-right</option>
+        <option value="force">force-directed</option>
+      </select>
+    </label>
+    <button class="btn" id="rg-export-json" title="Download net + reachability graph as JSON" aria-label="Export as JSON">↓ JSON</button>
+    <button class="btn" id="rg-export-png" title="Download the rendered reachability graph as a PNG" aria-label="Export reachability graph as PNG">↓ PNG</button>
+    <button class="btn" id="rg-export-svg" title="Download the rendered reachability graph as a vector SVG" aria-label="Export reachability graph as SVG">↓ SVG</button>
+    <div class="spacer"></div>
+    <span id="rg-info" class="info"></span>
+  </div>
+  <div id="rg-container">
+    <div id="rg-canvas" class="empty">No reachability graph computed yet.<small style="color:#9ca3af;">Press <kbd style="font-family:ui-monospace,monospace;background:#f3f4f6;border:1px solid #d1d5db;border-bottom-width:2px;border-radius:3px;padding:1px 5px;font-size:10px;">G</kbd> or click Compute.</small></div>
+    <div id="rg-stats"><h3>Stats</h3><div class="empty-msg" style="color:#9ca3af;font-size:12px;">Compute the graph to see statistics.</div></div>
+  </div>
+</section>
+
+<dialog id="search-dialog" aria-label="Reachability search">
+  <h3>Reachability search</h3>
+  <p>Select the target marking. The tool returns the shortest firing sequence from the initial marking.</p>
+  <div class="place-list"></div>
+  <div class="result"></div>
+  <div class="actions">
+    <button class="btn close-btn">Cancel</button>
+    <button class="btn primary find-btn">Find sequence</button>
+  </div>
+</dialog>
+
+<dialog id="help-dialog" aria-label="Keyboard shortcuts">
+  <h3>Keyboard shortcuts</h3>
+
+  <h4>Editor tools</h4>
+  <div class="kbd-table">
+    <div class="key"><kbd>S</kbd></div><div class="desc">Select / move</div>
+    <div class="key"><kbd>P</kbd></div><div class="desc">Add place</div>
+    <div class="key"><kbd>T</kbd></div><div class="desc">Add transition</div>
+    <div class="key"><kbd>A</kbd></div><div class="desc">Add arc — click source then target, or drag</div>
+    <div class="key"><kbd>M</kbd></div><div class="desc">Toggle initial token on place</div>
+    <div class="key"><kbd>D</kbd></div><div class="desc">Delete tool</div>
+    <div class="key"><kbd>Del</kbd> <kbd>⌫</kbd></div><div class="desc">Delete selected node</div>
+    <div class="key"><kbd>Esc</kbd></div><div class="desc">Deselect / cancel arc</div>
+    <div class="key">double-click</div><div class="desc">Rename node inline</div>
+  </div>
+
+  <h4>History</h4>
+  <div class="kbd-table">
+    <div class="key"><kbd>⌘Z</kbd> <kbd>Ctrl+Z</kbd></div><div class="desc">Undo</div>
+    <div class="key"><kbd>⇧⌘Z</kbd> <kbd>Ctrl+Y</kbd></div><div class="desc">Redo</div>
+  </div>
+
+  <h4>View</h4>
+  <div class="kbd-table">
+    <div class="key">wheel</div><div class="desc">Zoom</div>
+    <div class="key">shift-drag / right-drag</div><div class="desc">Pan</div>
+    <div class="key"><kbd>F</kbd></div><div class="desc">Fit content to view</div>
+    <div class="key"><kbd>0</kbd></div><div class="desc">Reset view (1:1)</div>
+  </div>
+
+  <h4>Modes</h4>
+  <div class="kbd-table">
+    <div class="key"><kbd>Space</kbd></div><div class="desc">Toggle Edit ⇄ Simulate</div>
+    <div class="key"><kbd>G</kbd></div><div class="desc">Compute reachability graph</div>
+  </div>
+
+  <h4>Simulate mode</h4>
+  <div class="kbd-table">
+    <div class="key"><kbd>1</kbd>–<kbd>9</kbd></div><div class="desc">Fire the n<sup>th</sup> enabled transition</div>
+    <div class="key">click transition</div><div class="desc">Fire it (highlighted green)</div>
+    <div class="key"><kbd>Z</kbd></div><div class="desc">Step back</div>
+    <div class="key"><kbd>R</kbd></div><div class="desc">Reset to initial marking</div>
+  </div>
+
+  <h4>Other</h4>
+  <div class="kbd-table">
+    <div class="key"><kbd>?</kbd></div><div class="desc">Show this help</div>
+  </div>
+
+  <div class="actions">
+    <button class="btn primary close-btn" autofocus>Got it</button>
+  </div>
+</dialog>
+
+<input type="file" id="file-import" accept="application/json,.json" style="display:none">
+
+<script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+<script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
+<script>
+'use strict';
+
+// ============================================================
+// CONSTANTS
+// ============================================================
+const PLACE_RADIUS = 26;
+const TRANSITION_W = 18;
+const TRANSITION_H = 52;
+const TOKEN_RADIUS = 6;
+const STORAGE_KEY = 'petri-netz-tool:v2';
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const REACH_CAP = 10000;
+const HISTORY_LIMIT = 100;
+const DRAG_THRESHOLD = 4; // px
+
+// ============================================================
+// STATE
+// ============================================================
+const state = {
+  netName: 'untitled',
+  net: { places: [], transitions: [], arcs: [], initial: new Set() },
+  current: new Set(),
+  simHistory: [],
+  editHistory: [],
+  editFuture: [],
+  mode: 'edit',
+  tool: 'select',
+  selectedId: null,
+  arcStart: null,
+  pan: { x: 0, y: 0, scale: 1 },
+  drag: null,
+  rg: null,
+  visNetwork: null,
+  bottomCollapsed: false,
+  idPrefix: { place: 'p', transition: 't', arc: 'a' }
+};
+
+// ============================================================
+// ID GENERATION — smallest missing positive integer
+// ============================================================
+// e.g. existing places {p1,p2,p3,p4} → next is p5; delete p2 → next is p2.
+// The prefix is configurable per kind via state.idPrefix, so users can pick
+// 's' to get s1, s2, …  Existing nodes keep their old prefix until renamed.
+function trailingNum(id) {
+  const m = String(id).match(/(\d+)$/);
+  return m ? parseInt(m[1], 10) : 0;
+}
+function compareIds(a, b) {
+  const na = trailingNum(a), nb = trailingNum(b);
+  return na !== nb ? na - nb : (a < b ? -1 : a > b ? 1 : 0);
+}
+function defaultPrefix(kind) {
+  return kind === 'place' ? 'p' : kind === 'transition' ? 't' : 'a';
+}
+function nextId(kind) {
+  const prefix = (state.idPrefix && state.idPrefix[kind]) || defaultPrefix(kind);
+  const items = kind === 'place' ? state.net.places
+              : kind === 'transition' ? state.net.transitions
+              : state.net.arcs;
+  const used = new Set();
+  for (const it of items) {
+    if (!it.id.startsWith(prefix)) continue;
+    const tail = it.id.slice(prefix.length);
+    if (!/^\d+$/.test(tail)) continue;
+    used.add(parseInt(tail, 10));
+  }
+  let i = 1;
+  while (used.has(i)) i++;
+  return prefix + i;
+}
+
+// ============================================================
+// JSON SERIALIZATION
+// ============================================================
+function netToJson(net) {
+  return {
+    places: net.places.map(p => ({ id: p.id, name: p.name, x: p.x, y: p.y })),
+    transitions: net.transitions.map(t => ({ id: t.id, label: t.label, x: t.x, y: t.y })),
+    arcs: net.arcs.map(a => ({ id: a.id, from: a.from, to: a.to })),
+    initial: [...net.initial]
+  };
+}
+function netFromJson(data) {
+  return {
+    places: (data.places || []).map(p => ({ id: p.id, name: p.name || p.id, x: +p.x, y: +p.y })),
+    transitions: (data.transitions || []).map(t => ({ id: t.id, label: t.label || t.id, x: +t.x, y: +t.y })),
+    arcs: (data.arcs || []).map(a => ({ id: a.id, from: a.from, to: a.to })),
+    initial: new Set(data.initial || [])
+  };
+}
+
+// ============================================================
+// PERSISTENCE
+// ============================================================
+let persistTimer = null;
+function persist() {
+  clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        v: 4,
+        netName: state.netName,
+        net: netToJson(state.net),
+        pan: state.pan,
+        bottomCollapsed: state.bottomCollapsed,
+        idPrefix: state.idPrefix
+      }));
+    } catch (e) { /* quota — ignore */ }
+  }, 300);
+}
+function loadPersisted() {
+  const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('petri-netz-tool:v1');
+  if (!raw) return false;
+  try {
+    const data = JSON.parse(raw);
+    state.netName = data.netName || 'untitled';
+    state.net = netFromJson(data.net || {});
+    state.pan = data.pan || { x: 0, y: 0, scale: 1 };
+    state.bottomCollapsed = !!data.bottomCollapsed;
+    if (data.idPrefix) {
+      state.idPrefix = {
+        place: data.idPrefix.place || 'p',
+        transition: data.idPrefix.transition || 't',
+        arc: data.idPrefix.arc || 'a'
+      };
+    }
+    return true;
+  } catch (e) {
+    console.error('Failed to load persisted state:', e);
+    return false;
+  }
+}
+
+// ============================================================
+// HISTORY (undo/redo)
+// ============================================================
+function snapshotNet() { return JSON.stringify(netToJson(state.net)); }
+
+function pushHistory() {
+  const snap = snapshotNet();
+  if (state.editHistory.length && state.editHistory[state.editHistory.length - 1] === snap) return;
+  state.editHistory.push(snap);
+  if (state.editHistory.length > HISTORY_LIMIT) state.editHistory.shift();
+  state.editFuture = [];
+}
+
+function undo() {
+  if (state.editHistory.length === 0) { banner('Nothing to undo.', 'info'); return; }
+  const cur = snapshotNet();
+  let prev = state.editHistory.pop();
+  // If the top of stack equals current state (e.g. trailing identical entry), pop again.
+  if (prev === cur && state.editHistory.length > 0) prev = state.editHistory.pop();
+  if (prev === cur) return;
+  state.editFuture.push(cur);
+  state.net = netFromJson(JSON.parse(prev));
+  if (state.selectedId && !findNode(state.selectedId)) state.selectedId = null;
+  if (state.arcStart && !findNode(state.arcStart)) state.arcStart = null;
+  render(); persist();
+}
+
+function redo() {
+  if (state.editFuture.length === 0) { banner('Nothing to redo.', 'info'); return; }
+  state.editHistory.push(snapshotNet());
+  const next = state.editFuture.pop();
+  state.net = netFromJson(JSON.parse(next));
+  if (state.selectedId && !findNode(state.selectedId)) state.selectedId = null;
+  if (state.arcStart && !findNode(state.arcStart)) state.arcStart = null;
+  render(); persist();
+}
+
+// ============================================================
+// PETRI NET SEMANTICS (pure)
+// ============================================================
+function inputPlaces(net, tid) { return net.arcs.filter(a => a.to === tid).map(a => a.from); }
+function outputPlaces(net, tid) { return net.arcs.filter(a => a.from === tid).map(a => a.to); }
+function isEnabled(net, m, tid) {
+  for (const p of inputPlaces(net, tid)) if (!m.has(p)) return false;
+  for (const p of outputPlaces(net, tid)) if (m.has(p)) return false;
+  return true;
+}
+function fire(net, m, tid) {
+  if (!isEnabled(net, m, tid)) throw new Error('not enabled: ' + tid);
+  const r = new Set(m);
+  for (const p of inputPlaces(net, tid)) r.delete(p);
+  for (const p of outputPlaces(net, tid)) r.add(p);
+  return r;
+}
+function enabledTransitions(net, m) {
+  return net.transitions.filter(t => isEnabled(net, m, t.id)).map(t => t.id);
+}
+function sortedPlaceIds(net) {
+  return net.places.map(p => p.id).sort(compareIds);
+}
+function markingKey(net, m) {
+  return sortedPlaceIds(net).map(id => m.has(id) ? '1' : '0').join('');
+}
+function formatMarking(net, m) {
+  const ids = [...m].sort(compareIds);
+  if (!ids.length) return '∅';
+  return '(' + ids.map(id => (net.places.find(p => p.id === id) || { name: id }).name).join(', ') + ')';
+}
+function isSelfLoopTransition(net, tid) {
+  const ins = new Set(inputPlaces(net, tid));
+  return outputPlaces(net, tid).some(p => ins.has(p));
+}
+
+// ============================================================
+// REACHABILITY (pure)
+// ============================================================
+function buildReachabilityGraph(net, opts) {
+  opts = opts || {};
+  const cap = opts.cap || REACH_CAP;
+  const nodes = [], edges = [], visited = new Map();
+  const ik = markingKey(net, net.initial);
+  nodes.push({ key: ik, marking: [...net.initial], isInitial: true, isDeadlock: false });
+  visited.set(ik, 0);
+  const q = [{ key: ik, marking: new Set(net.initial) }];
+  let truncated = false;
+  while (q.length) {
+    const { key, marking } = q.shift();
+    const en = enabledTransitions(net, marking);
+    if (en.length === 0) { nodes[visited.get(key)].isDeadlock = true; continue; }
+    for (const tid of en) {
+      const nm = fire(net, marking, tid);
+      const nk = markingKey(net, nm);
+      let idx = visited.get(nk);
+      if (idx === undefined) {
+        if (nodes.length >= cap) { truncated = true; continue; }
+        nodes.push({ key: nk, marking: [...nm], isInitial: false, isDeadlock: false });
+        idx = nodes.length - 1; visited.set(nk, idx);
+        q.push({ key: nk, marking: nm });
+      }
+      edges.push({ from: key, to: nk, transition: tid });
+    }
+  }
+  let safe = true;
+  for (const n of nodes) if (new Set(n.marking).size !== n.marking.length) { safe = false; break; }
+  return {
+    nodes, edges,
+    stats: {
+      stateCount: nodes.length, edgeCount: edges.length,
+      deadlocks: nodes.filter(n => n.isDeadlock).length,
+      safe, truncated
+    }
+  };
+}
+
+function findFiringSequence(net, target) {
+  const tk = markingKey(net, target), ik = markingKey(net, net.initial);
+  if (tk === ik) return [];
+  const v = new Set([ik]); const q = [{ m: new Set(net.initial), p: [] }];
+  while (q.length) {
+    const { m, p } = q.shift();
+    for (const tid of enabledTransitions(net, m)) {
+      const nm = fire(net, m, tid), nk = markingKey(net, nm);
+      if (nk === tk) return [...p, tid];
+      if (!v.has(nk)) { v.add(nk); q.push({ m: nm, p: [...p, tid] }); }
+    }
+  }
+  return null;
+}
+
+// ============================================================
+// NET MUTATIONS
+// ============================================================
+function findNode(id) {
+  return state.net.places.find(p => p.id === id) || state.net.transitions.find(t => t.id === id) || null;
+}
+// Array membership instead of id[0] — lets the user pick any prefix without
+// breaking the place/transition distinction.
+function nodeKind(node) {
+  return state.net.places.includes(node) ? 'place' : 'transition';
+}
+
+function addPlace(x, y) {
+  pushHistory();
+  const id = nextId('place');
+  state.net.places.push({ id, name: id, x, y });
+  state.selectedId = id;
+  render(); persist();
+}
+function addTransition(x, y) {
+  pushHistory();
+  const id = nextId('transition');
+  state.net.transitions.push({ id, label: id, x, y });
+  state.selectedId = id;
+  render(); persist();
+}
+function addArc(fromId, toId) {
+  if (fromId === toId) { banner('Cannot connect a node to itself.', 'error'); return; }
+  const from = findNode(fromId), to = findNode(toId);
+  if (!from || !to) return;
+  if (nodeKind(from) === nodeKind(to)) {
+    banner('Arcs must connect a place to a transition.', 'error'); return;
+  }
+  if (state.net.arcs.find(a => a.from === fromId && a.to === toId)) {
+    banner('Arc already exists.', 'info'); return;
+  }
+  pushHistory();
+  state.net.arcs.push({ id: nextId('arc'), from: fromId, to: toId });
+  render(); persist();
+}
+function deleteNode(id) {
+  pushHistory();
+  state.net.places = state.net.places.filter(p => p.id !== id);
+  state.net.transitions = state.net.transitions.filter(t => t.id !== id);
+  state.net.arcs = state.net.arcs.filter(a => a.from !== id && a.to !== id);
+  state.net.initial.delete(id);
+  state.current.delete(id);
+  if (state.selectedId === id) state.selectedId = null;
+  if (state.arcStart === id) state.arcStart = null;
+  render(); persist();
+}
+function deleteArc(id) {
+  pushHistory();
+  state.net.arcs = state.net.arcs.filter(a => a.id !== id);
+  render(); persist();
+}
+function toggleInitialToken(placeId) {
+  pushHistory();
+  if (state.net.initial.has(placeId)) state.net.initial.delete(placeId);
+  else state.net.initial.add(placeId);
+  render(); persist();
+}
+
+// Rename helpers — push history on focus (once per editing session) and only
+// re-render the editor on input so the side-panel input keeps focus.
+let renameHistoryPushed = false;
+function beginRename() { if (!renameHistoryPushed) { pushHistory(); renameHistoryPushed = true; } }
+function endRename() { renameHistoryPushed = false; }
+function renamePlace(id, name) {
+  const p = state.net.places.find(x => x.id === id);
+  if (p) { p.name = name; renderEditor(); persist(); }
+}
+function renameTransition(id, label) {
+  const t = state.net.transitions.find(x => x.id === id);
+  if (t) { t.label = label; renderEditor(); persist(); }
+}
+
+function newNet() {
+  if (!confirm('Discard the current net and start over?')) return;
+  pushHistory();
+  state.netName = 'untitled';
+  state.net = { places: [], transitions: [], arcs: [], initial: new Set() };
+  state.current = new Set(); state.simHistory = [];
+  state.mode = 'edit'; state.tool = 'select';
+  state.selectedId = null; state.arcStart = null;
+  state.pan = { x: 0, y: 0, scale: 1 };
+  state.rg = null;
+  if (state.visNetwork) { state.visNetwork.destroy(); state.visNetwork = null; }
+  resetRgUI();
+  render(); persist();
+}
+
+// ============================================================
+// AUTO LAYOUT (dagre)
+// ============================================================
+// Naive longest-path layering put every node of a cyclic net on its own
+// rank, collapsing producer/consumer-style nets into a single row.
+// dagre breaks cycles, ranks the result, and reduces crossings — already
+// loaded for the reachability graph, so we reuse it here.
+function autoLayout() {
+  const all = [...state.net.places, ...state.net.transitions];
+  if (all.length === 0) return;
+  if (typeof dagre === 'undefined') {
+    banner('Layout engine (dagre) failed to load — try again with a connection.', 'error');
+    return;
+  }
+  pushHistory();
+
+  const g = new dagre.graphlib.Graph();
+  g.setGraph({
+    rankdir: 'LR',
+    nodesep: 50,
+    edgesep: 14,
+    ranksep: 90,
+    marginx: 40,
+    marginy: 40,
+    ranker: 'network-simplex'
+  });
+  g.setDefaultEdgeLabel(() => ({}));
+
+  for (const p of state.net.places) {
+    g.setNode(p.id, { width: PLACE_RADIUS * 2 + 12, height: PLACE_RADIUS * 2 + 18 });
+  }
+  for (const t of state.net.transitions) {
+    g.setNode(t.id, { width: TRANSITION_W + 28, height: TRANSITION_H + 18 });
+  }
+  for (const a of state.net.arcs) g.setEdge(a.from, a.to);
+
+  try { dagre.layout(g); }
+  catch (e) {
+    console.warn('dagre layout failed:', e);
+    banner('Auto-layout failed.', 'error');
+    return;
+  }
+
+  for (const n of all) {
+    const dn = g.node(n.id);
+    if (dn) { n.x = dn.x; n.y = dn.y; }
+  }
+
+  render(); persist();
+  setTimeout(fitToContent, 30);
+  banner('Auto-layout applied.', 'success');
+}
+
+// ============================================================
+// VIEW (pan / zoom helpers)
+// ============================================================
+function applyTransform() {
+  viewportG.setAttribute('transform',
+    `translate(${state.pan.x} ${state.pan.y}) scale(${state.pan.scale})`);
+}
+function resetView() { state.pan = { x: 0, y: 0, scale: 1 }; applyTransform(); persist(); }
+function fitToContent() {
+  const all = [...state.net.places, ...state.net.transitions];
+  if (all.length === 0) { resetView(); return; }
+  const xs = all.map(n => n.x), ys = all.map(n => n.y);
+  const minX = Math.min(...xs) - PLACE_RADIUS, maxX = Math.max(...xs) + PLACE_RADIUS;
+  const minY = Math.min(...ys) - TRANSITION_H, maxY = Math.max(...ys) + TRANSITION_H;
+  const pad = 60;
+  const w = (maxX - minX) + 2 * pad, h = (maxY - minY) + 2 * pad;
+  const rect = editorSvg.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return;
+  const scale = Math.min(rect.width / w, rect.height / h, 1.5);
+  state.pan.scale = Math.max(0.2, scale);
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  state.pan.x = rect.width / 2 - cx * state.pan.scale;
+  state.pan.y = rect.height / 2 - cy * state.pan.scale;
+  applyTransform(); persist();
+}
+
+// ============================================================
+// EDITOR RENDER
+// ============================================================
+const editorSvg = document.getElementById('editor');
+const viewportG = document.getElementById('viewport');
+const arcsLayer = document.getElementById('arcs-layer');
+const nodesLayer = document.getElementById('nodes-layer');
+const overlayLayer = document.getElementById('overlay-layer');
+const canvasContainer = document.getElementById('canvas-container');
+
+function render() {
+  document.getElementById('net-name').textContent = state.netName;
+  document.querySelectorAll('#header .mode-toggle .btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.mode === state.mode));
+  document.querySelectorAll('#toolbar .tool-btn[data-tool]').forEach(b =>
+    b.classList.toggle('active', b.dataset.tool === state.tool));
+  document.querySelectorAll('#toolbar .tool-btn').forEach(b => b.disabled = state.mode === 'simulate');
+  editorSvg.setAttribute('class', (state.mode === 'simulate' ? 'mode-simulate ' : '') + 'tool-' + state.tool);
+  canvasContainer.classList.toggle('simulate-mode', state.mode === 'simulate');
+
+  // Bottom panel collapsed
+  document.getElementById('bottom-panel').dataset.collapsed = state.bottomCollapsed ? 'true' : 'false';
+
+  // Undo/redo button states
+  document.querySelector('[data-action="undo"]').disabled = state.editHistory.length === 0;
+  document.querySelector('[data-action="redo"]').disabled = state.editFuture.length === 0;
+
+  renderEditor();
+  renderSidePanel();
+}
+
+function renderEditor() {
+  arcsLayer.replaceChildren();
+  nodesLayer.replaceChildren();
+  overlayLayer.replaceChildren();
+
+  for (const arc of state.net.arcs) {
+    const el = makeArcElement(arc);
+    if (el) arcsLayer.appendChild(el);
+  }
+  for (const p of state.net.places) nodesLayer.appendChild(makePlaceElement(p));
+  state.net.transitions.forEach((t, idx) => nodesLayer.appendChild(makeTransitionElement(t, idx)));
+  applyTransform();
+}
+
+function makePlaceElement(p) {
+  const g = document.createElementNS(SVG_NS, 'g');
+  let cls = 'node place';
+  if (state.selectedId === p.id) cls += ' selected';
+  if (state.arcStart === p.id) cls += ' arc-start';
+  g.setAttribute('class', cls);
+  g.setAttribute('data-id', p.id);
+  g.setAttribute('transform', `translate(${p.x} ${p.y})`);
+
+  const circle = document.createElementNS(SVG_NS, 'circle');
+  circle.setAttribute('r', PLACE_RADIUS);
+  g.appendChild(circle);
+
+  const marking = state.mode === 'simulate' ? state.current : state.net.initial;
+  if (marking.has(p.id)) {
+    const token = document.createElementNS(SVG_NS, 'circle');
+    token.setAttribute('r', TOKEN_RADIUS);
+    token.setAttribute('class', 'token');
+    g.appendChild(token);
+  }
+
+  const label = document.createElementNS(SVG_NS, 'text');
+  label.setAttribute('y', PLACE_RADIUS + 14);
+  label.setAttribute('text-anchor', 'middle');
+  label.setAttribute('class', 'node-label');
+  label.textContent = p.name;
+  g.appendChild(label);
+
+  return g;
+}
+
+function makeTransitionElement(t, idx) {
+  const g = document.createElementNS(SVG_NS, 'g');
+  let cls = 'node transition';
+  if (state.selectedId === t.id) cls += ' selected';
+  if (state.arcStart === t.id) cls += ' arc-start';
+
+  let enabled = false;
+  if (state.mode === 'simulate' && isEnabled(state.net, state.current, t.id)) {
+    cls += ' enabled'; enabled = true;
+  }
+  if (isSelfLoopTransition(state.net, t.id)) cls += ' dead-self-loop';
+  g.setAttribute('class', cls);
+  g.setAttribute('data-id', t.id);
+  g.setAttribute('transform', `translate(${t.x} ${t.y})`);
+
+  const rect = document.createElementNS(SVG_NS, 'rect');
+  rect.setAttribute('x', -TRANSITION_W / 2);
+  rect.setAttribute('y', -TRANSITION_H / 2);
+  rect.setAttribute('width', TRANSITION_W);
+  rect.setAttribute('height', TRANSITION_H);
+  rect.setAttribute('rx', 2);
+  g.appendChild(rect);
+
+  if (enabled) {
+    // ▶ play glyph for color-blind safety
+    const glyph = document.createElementNS(SVG_NS, 'text');
+    glyph.setAttribute('class', 'fire-glyph');
+    glyph.setAttribute('y', '-6');
+    glyph.textContent = '▶';
+    g.appendChild(glyph);
+    // shortcut number for first 9 enabled transitions
+    const en = enabledTransitions(state.net, state.current);
+    const n = en.indexOf(t.id) + 1;
+    if (n >= 1 && n <= 9) {
+      const num = document.createElementNS(SVG_NS, 'text');
+      num.setAttribute('class', 'shortcut-hint');
+      num.setAttribute('y', '10');
+      num.textContent = n;
+      g.appendChild(num);
+    }
+  }
+
+  const label = document.createElementNS(SVG_NS, 'text');
+  label.setAttribute('y', TRANSITION_H / 2 + 14);
+  label.setAttribute('text-anchor', 'middle');
+  label.setAttribute('class', 'node-label');
+  label.textContent = t.label;
+  g.appendChild(label);
+
+  return g;
+}
+
+function boundaryPoint(node, towards) {
+  const dx = towards.x - node.x, dy = towards.y - node.y;
+  const angle = Math.atan2(dy, dx);
+  if (nodeKind(node) === 'place') {
+    return { x: node.x + Math.cos(angle) * PLACE_RADIUS, y: node.y + Math.sin(angle) * PLACE_RADIUS };
+  }
+  const w = TRANSITION_W / 2, h = TRANSITION_H / 2;
+  const ax = Math.abs(Math.cos(angle)), ay = Math.abs(Math.sin(angle));
+  const tt = (ax * h > ay * w) ? (w / ax) : (h / ay);
+  return { x: node.x + Math.cos(angle) * tt, y: node.y + Math.sin(angle) * tt };
+}
+
+function makeArcElement(arc) {
+  const from = findNode(arc.from), to = findNode(arc.to);
+  if (!from || !to) return null;
+  const a = boundaryPoint(from, to), b = boundaryPoint(to, from);
+  const g = document.createElementNS(SVG_NS, 'g');
+  g.setAttribute('data-id', arc.id);
+
+  const hit = document.createElementNS(SVG_NS, 'path');
+  hit.setAttribute('class', 'arc-hit');
+  hit.setAttribute('d', `M ${a.x} ${a.y} L ${b.x} ${b.y}`);
+  g.appendChild(hit);
+
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('class', 'arc');
+  path.setAttribute('d', `M ${a.x} ${a.y} L ${b.x} ${b.y}`);
+  path.setAttribute('marker-end', 'url(#arrowhead)');
+  g.appendChild(path);
+
+  return g;
+}
+
+// ============================================================
+// GHOST ARC (for drag-to-connect)
+// ============================================================
+function showGhostArc(fromNode, toPoint) {
+  let path = overlayLayer.querySelector('.arc.ghost');
+  if (!path) {
+    path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('class', 'arc ghost');
+    path.setAttribute('marker-end', 'url(#arrowhead-ghost)');
+    overlayLayer.appendChild(path);
+  }
+  const a = boundaryPoint(fromNode, toPoint);
+  path.setAttribute('d', `M ${a.x} ${a.y} L ${toPoint.x} ${toPoint.y}`);
+}
+function hideGhostArc() {
+  const path = overlayLayer.querySelector('.arc.ghost');
+  if (path) path.remove();
+}
+
+// ============================================================
+// INLINE RENAME (foreignObject input over node)
+// ============================================================
+function startInlineRename(node) {
+  // Avoid stacking
+  overlayLayer.querySelectorAll('.inline-rename-fo').forEach(el => el.remove());
+
+  const isPlace = nodeKind(node) === 'place';
+  const w = 140, h = 22;
+  const labelY = isPlace ? PLACE_RADIUS + 4 : TRANSITION_H / 2 + 4;
+  const fo = document.createElementNS(SVG_NS, 'foreignObject');
+  fo.setAttribute('class', 'inline-rename-fo');
+  fo.setAttribute('x', node.x - w / 2);
+  fo.setAttribute('y', node.y + labelY);
+  fo.setAttribute('width', w);
+  fo.setAttribute('height', h);
+
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'inline-rename';
+  input.value = isPlace ? node.name : node.label;
+  input.maxLength = 40;
+  fo.appendChild(input);
+  overlayLayer.appendChild(fo);
+
+  // Push history once at the start
+  beginRename();
+  setTimeout(() => { input.focus(); input.select(); }, 0);
+
+  const commit = () => {
+    const v = input.value.trim() || node.id;
+    if (isPlace) renamePlace(node.id, v);
+    else renameTransition(node.id, v);
+    fo.remove();
+    endRename();
+    render();
+  };
+  const cancel = () => { fo.remove(); endRename(); };
+
+  input.addEventListener('keydown', e => {
+    e.stopPropagation(); // keep keys away from global shortcuts
+    if (e.key === 'Enter') { e.preventDefault(); commit(); }
+    else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
+  });
+  input.addEventListener('blur', commit);
+}
+
+// ============================================================
+// SIDE PANEL
+// ============================================================
+const sidepanel = document.getElementById('sidepanel');
+
+function renderSidePanel() {
+  if (state.mode === 'simulate') sidepanel.innerHTML = simulatePanelHtml();
+  else if (state.selectedId) {
+    const node = findNode(state.selectedId);
+    if (!node) sidepanel.innerHTML = overviewHtml();
+    else if (nodeKind(node) === 'place') sidepanel.innerHTML = placePanelHtml(node);
+    else sidepanel.innerHTML = transitionPanelHtml(node);
+  } else sidepanel.innerHTML = overviewHtml();
+  wireSidePanel();
+}
+
+function overviewHtml() {
+  const { places, transitions, arcs, initial } = state.net;
+  return `
+    <h3>Net overview</h3>
+    <div class="row"><span class="key">Places</span><span class="val">${places.length}</span></div>
+    <div class="row"><span class="key">Transitions</span><span class="val">${transitions.length}</span></div>
+    <div class="row"><span class="key">Arcs</span><span class="val">${arcs.length}</span></div>
+    <h4>Initial marking</h4>
+    <div class="marking-display">${escapeHtml(formatMarking(state.net, initial))}</div>
+    ${initial.size === 0 && places.length > 0 ? '<div class="warn">⚠ No initial tokens placed.</div>' : ''}
+    <h4>ID prefix</h4>
+    <div style="display:flex; gap:8px; align-items:flex-end;">
+      <label style="margin:0; flex:1; text-transform:none; letter-spacing:normal; color:var(--text-muted); font-size:11px;">
+        Places
+        <input type="text" data-prefix="place" value="${escapeHtml(state.idPrefix.place)}" maxlength="8" autocomplete="off" spellcheck="false" style="margin-top:3px;">
+      </label>
+      <label style="margin:0; flex:1; text-transform:none; letter-spacing:normal; color:var(--text-muted); font-size:11px;">
+        Transitions
+        <input type="text" data-prefix="transition" value="${escapeHtml(state.idPrefix.transition)}" maxlength="8" autocomplete="off" spellcheck="false" style="margin-top:3px;">
+      </label>
+    </div>
+    <div style="font-size:11px;color:var(--text-muted);margin-top:4px;line-height:1.4;">New nodes use this prefix (e.g. <code style="font-family:ui-monospace,monospace;">${escapeHtml(state.idPrefix.place)}1</code>, <code style="font-family:ui-monospace,monospace;">${escapeHtml(state.idPrefix.place)}2</code>…). Existing IDs are kept so arcs don't break.</div>
+    <div class="button-row">
+      <button class="btn" data-action="auto-layout">⊞ Auto-layout</button>
+      <button class="btn" data-action="fit">⤢ Fit</button>
+      <button class="btn subtle" data-action="help">? Shortcuts</button>
+    </div>
+    <div style="font-size:11px;color:var(--text-muted);margin-top:14px;line-height:1.5;padding-top:12px;border-top:1px solid var(--border-soft);">
+      Click an empty area in the editor with the active tool to add a node. In the arc tool, click source then target — or drag from source to target. Double-click any node to rename it inline.
+    </div>
+  `;
+}
+
+function placePanelHtml(p) {
+  const ins = state.net.arcs.filter(a => a.to === p.id);
+  const outs = state.net.arcs.filter(a => a.from === p.id);
+  return `
+    <h3>Place ${escapeHtml(p.id)}</h3>
+    <label>Label</label>
+    <input type="text" data-input="place-name" value="${escapeHtml(p.name)}" autocomplete="off" spellcheck="false">
+    <div class="row" style="margin-top:8px;"><span class="key">Position</span><span class="val">(${Math.round(p.x)}, ${Math.round(p.y)})</span></div>
+    <div class="checkbox-row">
+      <input type="checkbox" data-input="initial-token" ${state.net.initial.has(p.id) ? 'checked' : ''} id="ck-init">
+      <label for="ck-init" style="margin:0;text-transform:none;letter-spacing:normal;font-size:13px;color:var(--text);font-weight:400;">Initially marked (has token)</label>
+    </div>
+    <h4>Connections</h4>
+    <div class="row"><span class="key">Input from</span><span class="val">${ins.map(a => escapeHtml(a.from)).join(', ') || '—'}</span></div>
+    <div class="row"><span class="key">Output to</span><span class="val">${outs.map(a => escapeHtml(a.to)).join(', ') || '—'}</span></div>
+    <div class="button-row">
+      <button class="btn danger" data-action="delete-selected">Delete place</button>
+    </div>
+  `;
+}
+
+function transitionPanelHtml(t) {
+  const ins = inputPlaces(state.net, t.id);
+  const outs = outputPlaces(state.net, t.id);
+  const selfLoop = isSelfLoopTransition(state.net, t.id);
+  return `
+    <h3>Transition ${escapeHtml(t.id)}</h3>
+    <label>Label</label>
+    <input type="text" data-input="transition-label" value="${escapeHtml(t.label)}" autocomplete="off" spellcheck="false">
+    <div class="row" style="margin-top:8px;"><span class="key">Position</span><span class="val">(${Math.round(t.x)}, ${Math.round(t.y)})</span></div>
+    <h4>Connections</h4>
+    <div class="row"><span class="key">•t (preset)</span><span class="val">${ins.map(escapeHtml).join(', ') || '—'}</span></div>
+    <div class="row"><span class="key">t• (postset)</span><span class="val">${outs.map(escapeHtml).join(', ') || '—'}</span></div>
+    ${selfLoop ? '<div class="warn">⚠ Self-loop detected. Under elementary semantics this transition can never fire.</div>' : ''}
+    <div class="button-row">
+      <button class="btn danger" data-action="delete-selected">Delete transition</button>
+    </div>
+  `;
+}
+
+function simulatePanelHtml() {
+  const enabled = enabledTransitions(state.net, state.current);
+  const tLabel = id => (state.net.transitions.find(x => x.id === id) || { label: id }).label;
+  const list = enabled.length > 0
+    ? '<ul class="enabled-list">' + enabled.map((id, i) =>
+        `<li><button class="btn primary" data-fire="${escapeHtml(id)}"><span>▶ ${escapeHtml(tLabel(id))} <small style="opacity:0.7;">(${escapeHtml(id)})</small></span><span class="kbd-hint">${i < 9 ? (i+1) : ''}</span></button></li>`
+      ).join('') + '</ul>'
+    : '<div class="warn">⚠ Deadlock — no transitions enabled.</div>';
+
+  return `
+    <h3>Simulation</h3>
+    <label>Current marking</label>
+    <div class="marking-display">${escapeHtml(formatMarking(state.net, state.current))}</div>
+    <h4>Enabled transitions <small style="font-weight:400;color:var(--text-muted);">(${enabled.length})</small></h4>
+    ${list}
+    <div class="button-row">
+      <button class="btn" data-action="step-back" ${state.simHistory.length === 0 ? 'disabled' : ''}>↶ Step back <span class="kbd-hint">Z</span></button>
+      <button class="btn" data-action="reset">⟲ Reset <span class="kbd-hint">R</span></button>
+    </div>
+    <div style="font-size:11px;color:var(--text-muted);margin-top:14px;line-height:1.5;padding-top:12px;border-top:1px solid var(--border-soft);">
+      Click any enabled transition in the canvas to fire it, or press <kbd style="font-family:ui-monospace,monospace;background:#f3f4f6;border:1px solid var(--border);border-bottom-width:2px;border-radius:3px;padding:0 4px;font-size:10px;">1</kbd>–<kbd style="font-family:ui-monospace,monospace;background:#f3f4f6;border:1px solid var(--border);border-bottom-width:2px;border-radius:3px;padding:0 4px;font-size:10px;">9</kbd>. <kbd style="font-family:ui-monospace,monospace;background:#f3f4f6;border:1px solid var(--border);border-bottom-width:2px;border-radius:3px;padding:0 4px;font-size:10px;">Space</kbd> returns to Edit mode.
+    </div>
+  `;
+}
+
+function wireSidePanel() {
+  const nameInput = sidepanel.querySelector('[data-input="place-name"]');
+  if (nameInput) {
+    nameInput.addEventListener('focus', beginRename);
+    nameInput.addEventListener('blur', endRename);
+    nameInput.addEventListener('input', e => renamePlace(state.selectedId, e.target.value));
+  }
+  const tInput = sidepanel.querySelector('[data-input="transition-label"]');
+  if (tInput) {
+    tInput.addEventListener('focus', beginRename);
+    tInput.addEventListener('blur', endRename);
+    tInput.addEventListener('input', e => renameTransition(state.selectedId, e.target.value));
+  }
+  const tokenCheck = sidepanel.querySelector('[data-input="initial-token"]');
+  if (tokenCheck) tokenCheck.addEventListener('change', () => toggleInitialToken(state.selectedId));
+
+  sidepanel.querySelectorAll('[data-action]').forEach(b => {
+    b.addEventListener('click', () => {
+      const a = b.getAttribute('data-action');
+      if (a === 'delete-selected' && state.selectedId) deleteNode(state.selectedId);
+      else if (a === 'step-back') simulateStepBack();
+      else if (a === 'reset') simulateReset();
+      else if (a === 'auto-layout') autoLayout();
+      else if (a === 'fit') fitToContent();
+      else if (a === 'help') openHelp();
+    });
+  });
+  sidepanel.querySelectorAll('[data-fire]').forEach(b =>
+    b.addEventListener('click', () => simulateFire(b.getAttribute('data-fire')))
+  );
+  sidepanel.querySelectorAll('[data-prefix]').forEach(input => {
+    input.addEventListener('change', e => {
+      const kind = input.getAttribute('data-prefix');
+      const raw = (e.target.value || '').trim();
+      const v = raw || defaultPrefix(kind);
+      if (/^\d+$/.test(v)) { banner('Prefix cannot be purely numeric.', 'error'); e.target.value = state.idPrefix[kind]; return; }
+      const other = kind === 'place' ? state.idPrefix.transition : state.idPrefix.place;
+      if (v === other) { banner('Place and transition prefixes must differ.', 'error'); e.target.value = state.idPrefix[kind]; return; }
+      state.idPrefix[kind] = v;
+      persist();
+      // Re-render the panel so the hint preview ("p1, p2…") reflects the new value
+      render();
+    });
+  });
+}
+
+// ============================================================
+// SIMULATION
+// ============================================================
+function enterSimulateMode() {
+  if (state.mode === 'simulate') return;
+  state.mode = 'simulate';
+  state.current = new Set(state.net.initial);
+  state.simHistory = [];
+  state.selectedId = null;
+  state.arcStart = null;
+  hideGhostArc();
+  render();
+}
+function exitSimulateMode() {
+  if (state.mode === 'edit') return;
+  state.mode = 'edit';
+  state.current = new Set();
+  state.simHistory = [];
+  render();
+}
+function simulateFire(tid) {
+  if (!isEnabled(state.net, state.current, tid)) return;
+  state.simHistory.push(new Set(state.current));
+  state.current = fire(state.net, state.current, tid);
+  render();
+}
+function simulateStepBack() {
+  if (state.simHistory.length === 0) return;
+  state.current = state.simHistory.pop();
+  render();
+}
+function simulateReset() {
+  state.current = new Set(state.net.initial);
+  state.simHistory = [];
+  render();
+}
+
+// ============================================================
+// EDITOR INTERACTION
+// ============================================================
+function svgPoint(e) {
+  const rect = editorSvg.getBoundingClientRect();
+  return {
+    x: (e.clientX - rect.left - state.pan.x) / state.pan.scale,
+    y: (e.clientY - rect.top - state.pan.y) / state.pan.scale
+  };
+}
+function clickedNode(e) {
+  const t = e.target.closest('g.node');
+  if (!t) return null;
+  return findNode(t.getAttribute('data-id'));
+}
+function clickedArc(e) {
+  const t = e.target.closest('g[data-id]:not(.node)');
+  if (!t) return null;
+  return state.net.arcs.find(a => a.id === t.getAttribute('data-id')) || null;
+}
+
+editorSvg.addEventListener('mousedown', e => {
+  // Skip if click started inside inline-rename foreignObject
+  if (e.target.closest('foreignObject')) return;
+
+  if (e.button === 2 || (e.button === 0 && e.shiftKey)) {
+    state.drag = {
+      kind: 'pan',
+      startX: e.clientX, startY: e.clientY,
+      startPanX: state.pan.x, startPanY: state.pan.y
+    };
+    editorSvg.classList.add('panning');
+    e.preventDefault();
+    return;
+  }
+  if (e.button !== 0) return;
+
+  const node = clickedNode(e);
+  const pt = svgPoint(e);
+
+  if (state.mode === 'simulate') {
+    if (node && nodeKind(node) === 'transition' && isEnabled(state.net, state.current, node.id)) {
+      simulateFire(node.id);
+    }
+    return;
+  }
+
+  switch (state.tool) {
+    case 'select':
+      if (node) {
+        state.selectedId = node.id;
+        state.drag = {
+          kind: 'move', node,
+          startMouseX: e.clientX, startMouseY: e.clientY,
+          startNodeX: node.x, startNodeY: node.y,
+          moved: false
+        };
+        render();
+      } else {
+        const arc = clickedArc(e);
+        if (arc) { if (confirm('Delete this arc?')) deleteArc(arc.id); }
+        else { state.selectedId = null; render(); }
+      }
+      break;
+    case 'place':
+      if (!node) addPlace(pt.x, pt.y);
+      break;
+    case 'transition':
+      if (!node) addTransition(pt.x, pt.y);
+      break;
+    case 'arc':
+      if (node) {
+        state.drag = {
+          kind: 'arc-drag',
+          startNode: node, startId: node.id,
+          startMouseX: e.clientX, startMouseY: e.clientY,
+          moved: false
+        };
+        render();
+      } else {
+        state.arcStart = null; render();
+      }
+      break;
+    case 'token':
+      if (node && nodeKind(node) === 'place') toggleInitialToken(node.id);
+      break;
+    case 'delete':
+      if (node) deleteNode(node.id);
+      else { const arc = clickedArc(e); if (arc) deleteArc(arc.id); }
+      break;
+  }
+});
+
+editorSvg.addEventListener('mousemove', e => {
+  if (!state.drag) return;
+  if (state.drag.kind === 'pan') {
+    state.pan.x = state.drag.startPanX + (e.clientX - state.drag.startX);
+    state.pan.y = state.drag.startPanY + (e.clientY - state.drag.startY);
+    applyTransform();
+  } else if (state.drag.kind === 'move') {
+    const dx = e.clientX - state.drag.startMouseX;
+    const dy = e.clientY - state.drag.startMouseY;
+    if (!state.drag.moved && Math.abs(dx) + Math.abs(dy) > DRAG_THRESHOLD) {
+      state.drag.moved = true;
+      pushHistory();
+    }
+    if (state.drag.moved) {
+      state.drag.node.x = state.drag.startNodeX + dx / state.pan.scale;
+      state.drag.node.y = state.drag.startNodeY + dy / state.pan.scale;
+      renderEditor();
+    }
+  } else if (state.drag.kind === 'arc-drag') {
+    const dx = e.clientX - state.drag.startMouseX, dy = e.clientY - state.drag.startMouseY;
+    if (!state.drag.moved && Math.abs(dx) + Math.abs(dy) > DRAG_THRESHOLD) {
+      state.drag.moved = true;
+    }
+    if (state.drag.moved) showGhostArc(state.drag.startNode, svgPoint(e));
+  }
+});
+
+window.addEventListener('mouseup', e => {
+  if (!state.drag) return;
+  const d = state.drag;
+  state.drag = null;
+
+  if (d.kind === 'pan') { editorSvg.classList.remove('panning'); persist(); }
+  else if (d.kind === 'move') {
+    if (d.moved) { render(); persist(); }
+  }
+  else if (d.kind === 'arc-drag') {
+    hideGhostArc();
+    const target = clickedNode(e);
+    if (d.moved) {
+      // Drag-to-connect: must release on a different node
+      if (target && target.id !== d.startId) addArc(d.startId, target.id);
+      state.arcStart = null;
+      render();
+    } else {
+      // Click without drag — fall through to click-click semantics
+      if (state.arcStart === null) {
+        state.arcStart = d.startId;
+      } else if (state.arcStart === d.startId) {
+        state.arcStart = null;
+      } else {
+        const start = state.arcStart;
+        state.arcStart = null;
+        addArc(start, d.startId);
+      }
+      render();
+    }
+  }
+});
+
+editorSvg.addEventListener('contextmenu', e => e.preventDefault());
+
+editorSvg.addEventListener('wheel', e => {
+  e.preventDefault();
+  const oldScale = state.pan.scale;
+  let newScale = oldScale * (e.deltaY < 0 ? 1.1 : 1 / 1.1);
+  newScale = Math.max(0.2, Math.min(4, newScale));
+  const rect = editorSvg.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  state.pan.x = mx - (mx - state.pan.x) * (newScale / oldScale);
+  state.pan.y = my - (my - state.pan.y) * (newScale / oldScale);
+  state.pan.scale = newScale;
+  applyTransform();
+  persist();
+}, { passive: false });
+
+editorSvg.addEventListener('dblclick', e => {
+  if (state.mode !== 'edit') return;
+  const node = clickedNode(e);
+  if (!node) return;
+  state.selectedId = node.id;
+  render();
+  startInlineRename(node);
+});
+
+// ============================================================
+// KEYBOARD
+// ============================================================
+document.addEventListener('keydown', e => {
+  const tg = e.target;
+  const inField = tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.isContentEditable || tg.tagName === 'SELECT';
+
+  // Undo / redo work even from focused inputs? Better to skip them — most users
+  // expect Cmd-Z to undo typing inside an input. Only intercept outside inputs.
+  if (!inField && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+    if (e.shiftKey) redo(); else undo();
+    e.preventDefault(); return;
+  }
+  if (!inField && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
+    redo(); e.preventDefault(); return;
+  }
+
+  if (inField) return;
+
+  if (e.key === '?') { openHelp(); e.preventDefault(); return; }
+  if (e.key === ' ') {
+    if (state.mode === 'edit') enterSimulateMode(); else exitSimulateMode();
+    e.preventDefault(); return;
+  }
+  if (e.key === 'Escape') {
+    if (document.querySelector('.inline-rename-fo')) return; // let inline editor handle
+    state.selectedId = null;
+    state.arcStart = null;
+    render(); return;
+  }
+  if (e.key.toLowerCase() === 'f') { fitToContent(); e.preventDefault(); return; }
+  if (e.key === '0') { resetView(); e.preventDefault(); return; }
+  if (e.key.toLowerCase() === 'g') { computeAndShowReachability(); e.preventDefault(); return; }
+
+  if (state.mode === 'simulate') {
+    if (e.key.toLowerCase() === 'r') { simulateReset(); e.preventDefault(); return; }
+    if (e.key.toLowerCase() === 'z') { simulateStepBack(); e.preventDefault(); return; }
+    const n = parseInt(e.key, 10);
+    if (!isNaN(n) && n >= 1 && n <= 9) {
+      const en = enabledTransitions(state.net, state.current);
+      if (en.length >= n) { simulateFire(en[n - 1]); e.preventDefault(); }
+      return;
+    }
+    return;
+  }
+
+  // Edit mode
+  const toolMap = { s: 'select', p: 'place', t: 'transition', a: 'arc', m: 'token', d: 'delete' };
+  if (e.key.toLowerCase() in toolMap) {
+    selectTool(toolMap[e.key.toLowerCase()]);
+    e.preventDefault(); return;
+  }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedId) {
+    deleteNode(state.selectedId); e.preventDefault();
+  }
+});
+
+// ============================================================
+// TOOLBAR / HEADER
+// ============================================================
+function selectTool(tool) {
+  state.tool = tool;
+  state.arcStart = null;
+  render();
+}
+document.getElementById('toolbar').addEventListener('click', e => {
+  const b = e.target.closest('button[data-tool]');
+  if (b && !b.disabled) { selectTool(b.getAttribute('data-tool')); return; }
+});
+document.getElementById('auto-layout-btn').addEventListener('click', autoLayout);
+document.getElementById('help-btn').addEventListener('click', openHelp);
+
+document.querySelector('#header .mode-toggle').addEventListener('click', e => {
+  const b = e.target.closest('button[data-mode]');
+  if (!b) return;
+  if (b.dataset.mode === 'simulate') enterSimulateMode(); else exitSimulateMode();
+});
+
+document.querySelector('#header .actions').addEventListener('click', e => {
+  const b = e.target.closest('button[data-action]');
+  if (!b) return;
+  const a = b.getAttribute('data-action');
+  if (a === 'undo') undo();
+  else if (a === 'redo') redo();
+  else if (a === 'new') newNet();
+  else if (a === 'import') document.getElementById('file-import').click();
+  else if (a === 'export-json') exportJson();
+  else if (a === 'export-dot') exportDot();
+  else if (a === 'export-tikz') exportTikz();
+});
+
+document.getElementById('net-name').addEventListener('blur', e => {
+  state.netName = (e.target.textContent || 'untitled').trim() || 'untitled';
+  e.target.textContent = state.netName;
+  persist();
+});
+document.getElementById('net-name').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+});
+document.getElementById('file-import').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  importJsonFile(f); e.target.value = '';
+});
+
+document.getElementById('fit-btn').addEventListener('click', fitToContent);
+document.getElementById('reset-view-btn').addEventListener('click', resetView);
+
+// ============================================================
+// REACHABILITY GRAPH VIEW
+// ============================================================
+const rgCompute = document.getElementById('rg-compute');
+const rgSearchBtn = document.getElementById('rg-search');
+const rgHighlight = document.getElementById('rg-highlight-deadlocks');
+const rgLayoutSel = document.getElementById('rg-layout');
+const rgInfo = document.getElementById('rg-info');
+const collapseBtn = document.getElementById('collapse-btn');
+
+function computeAndShowReachability() {
+  if (state.bottomCollapsed) { state.bottomCollapsed = false; render(); }
+  if (state.net.places.length === 0) { banner('Add some places and transitions first.', 'info'); return; }
+  if (state.net.places.length > 14 && !confirm('This net has many places and could produce a very large reachability graph. Continue?')) return;
+  const rg = buildReachabilityGraph(state.net, { cap: REACH_CAP });
+  state.rg = rg;
+  if (rg.stats.truncated) banner('Reachability graph truncated at ' + REACH_CAP + ' markings.', 'warn');
+  renderReachabilityGraph(rg);
+  renderRgStats(rg);
+  rgInfo.textContent = rg.stats.stateCount + ' markings · ' + rg.stats.edgeCount + ' edges';
+}
+
+// Use dagre.js to lay out the reachability graph as a proper directed
+// flowchart (top-down or left-right). vis-network's built-in hierarchical
+// layout handles cycles badly and lets edges run straight through nodes;
+// dagre breaks cycles, assigns ranks, and orders nodes to minimize crossings.
+function layoutGraphWithDagre(rg, direction) {
+  if (typeof dagre === 'undefined') return null;
+  direction = direction || 'TB';
+  const g = new dagre.graphlib.Graph({ multigraph: true });
+  g.setGraph({
+    rankdir: direction,
+    nodesep: 36,
+    edgesep: 12,
+    ranksep: 70,
+    marginx: 24,
+    marginy: 24,
+    ranker: 'network-simplex'
+  });
+  g.setDefaultEdgeLabel(() => ({}));
+
+  rg.nodes.forEach((n, i) => {
+    const labelText = formatMarking(state.net, new Set(n.marking));
+    const w = Math.max(78, labelText.length * 7.5 + 26);
+    g.setNode('M' + i, { width: w, height: 38 });
+  });
+
+  rg.edges.forEach((e, i) => {
+    const fromIdx = rg.nodes.findIndex(n => n.key === e.from);
+    const toIdx = rg.nodes.findIndex(n => n.key === e.to);
+    if (fromIdx === toIdx) return; // self-loops aren't ranked
+    g.setEdge('M' + fromIdx, 'M' + toIdx, {}, 'E' + i);
+  });
+
+  try { dagre.layout(g); }
+  catch (err) { console.warn('dagre layout failed:', err); return null; }
+
+  const positions = new Map();
+  g.nodes().forEach(id => {
+    const n = g.node(id);
+    positions.set(id, { x: n.x, y: n.y });
+  });
+  return positions;
+}
+
+function renderReachabilityGraph(rg) {
+  const container = document.getElementById('rg-canvas');
+  container.classList.remove('empty');
+  container.textContent = '';
+  if (typeof vis === 'undefined') {
+    container.classList.add('empty');
+    container.textContent = 'vis-network failed to load (offline?). DOT/JSON/TikZ export still works.';
+    return;
+  }
+
+  const layoutMode = rgLayoutSel.value;   // 'top-down' | 'left-right' | 'force'
+  const direction = layoutMode === 'left-right' ? 'LR' : 'TB';
+  const positions = layoutMode === 'force' ? null : layoutGraphWithDagre(rg, direction);
+
+  const highlight = rgHighlight.checked;
+  const visNodes = rg.nodes.map((n, i) => {
+    const labelText = formatMarking(state.net, new Set(n.marking));
+    const glyph = n.isDeadlock && highlight ? '⊘ ' : (n.isInitial ? '★ ' : '');
+    let bg = '#f5f5f5', border = '#888';
+    if (n.isInitial) { bg = '#dbeafe'; border = '#2563eb'; }
+    if (n.isDeadlock && highlight) { bg = '#fee2e2'; border = '#dc2626'; }
+    const pos = positions ? positions.get('M' + i) : null;
+    return {
+      id: 'M' + i,
+      label: glyph + labelText,
+      color: { background: bg, border, highlight: { background: bg, border } },
+      borderWidth: n.isInitial ? 3 : 1,
+      shape: 'box',
+      shapeProperties: { borderRadius: 6 },
+      font: { size: 14, face: 'ui-monospace, monospace' },
+      title: 'id: M' + i + '\nkey: ' + n.key + (n.isInitial ? '\n(initial)' : '') + (n.isDeadlock ? '\n(deadlock)' : ''),
+      ...(pos ? { x: pos.x, y: pos.y } : {})
+    };
+  });
+
+  const visEdges = rg.edges.map((e, i) => {
+    const fromIdx = rg.nodes.findIndex(n => n.key === e.from);
+    const toIdx = rg.nodes.findIndex(n => n.key === e.to);
+    const t = state.net.transitions.find(x => x.id === e.transition);
+    const baseEdge = {
+      id: 'E' + i,
+      from: 'M' + fromIdx,
+      to: 'M' + toIdx,
+      label: t ? t.label : e.transition,
+      arrows: 'to',
+      font: { size: 11, align: 'horizontal', background: 'rgba(255,255,255,0.9)', strokeWidth: 0 },
+      color: { color: '#374151', highlight: '#2563eb' }
+    };
+    if (fromIdx === toIdx) {
+      baseEdge.selfReference = { angle: Math.PI * 0.25, size: 22 };
+      baseEdge.smooth = { type: 'curvedCW', roundness: 0.4 };
+    } else if (positions) {
+      // Pre-laid-out: curve in the layout's primary axis so edges flow with the rank order
+      baseEdge.smooth = {
+        enabled: true,
+        type: 'cubicBezier',
+        forceDirection: direction === 'LR' ? 'horizontal' : 'vertical',
+        roundness: 0.35
+      };
+    } else {
+      baseEdge.smooth = { type: 'curvedCW', roundness: 0.15 };
+    }
+    return baseEdge;
+  });
+
+  const options = {
+    layout: { hierarchical: { enabled: false } },
+    physics: layoutMode === 'force'
+      ? { enabled: true, solver: 'forceAtlas2Based', stabilization: { iterations: 220 } }
+      : { enabled: false },
+    interaction: { hover: true, multiselect: false, dragNodes: true, zoomView: true },
+    nodes: { borderWidth: 1, margin: 8, widthConstraint: { minimum: 60 } },
+    edges: { selfReferenceSize: 22 }
+  };
+
+  if (state.visNetwork) state.visNetwork.destroy();
+  state.visNetwork = new vis.Network(container,
+    { nodes: new vis.DataSet(visNodes), edges: new vis.DataSet(visEdges) }, options);
+
+  state.visNetwork.on('click', params => {
+    if (params.nodes.length !== 1) return;
+    const idx = parseInt(params.nodes[0].slice(1), 10);
+    const node = rg.nodes[idx];
+    if (!node) return;
+    if (state.mode !== 'simulate') enterSimulateMode();
+    state.simHistory.push(new Set(state.current));
+    state.current = new Set(node.marking);
+    render();
+    banner('Jumped to ' + formatMarking(state.net, state.current), 'info');
+  });
+
+  // Fit the viewport once after layout settles
+  setTimeout(() => { if (state.visNetwork) state.visNetwork.fit({ animation: false }); }, 50);
+}
+
+function renderRgStats(rg) {
+  const el = document.getElementById('rg-stats');
+  if (!rg) {
+    el.innerHTML = '<h3>Stats</h3><div class="empty-msg" style="color:#9ca3af;font-size:12px;">Compute the graph to see statistics.</div>';
+    return;
+  }
+  const { stateCount, edgeCount, deadlocks, safe, truncated } = rg.stats;
+  el.innerHTML = `
+    <h3>Stats</h3>
+    <div class="stat"><span>Markings</span><span class="v">${stateCount}</span></div>
+    <div class="stat"><span>Edges</span><span class="v">${edgeCount}</span></div>
+    <div class="stat ${deadlocks > 0 ? 'warn' : ''}"><span>Deadlocks ⊘</span><span class="v">${deadlocks}</span></div>
+    <div class="stat ${safe ? 'good' : 'bad'}"><span>1-safe</span><span class="v">${safe ? 'yes' : 'no'}</span></div>
+    ${truncated ? '<div class="warn">⚠ truncated at cap (' + REACH_CAP + ')</div>' : ''}
+    <div class="hint">★ = initial marking · ⊘ = deadlock. Click a node to jump simulation to that marking.</div>
+  `;
+}
+
+function resetRgUI() {
+  rgInfo.textContent = '';
+  document.getElementById('rg-canvas').classList.add('empty');
+  document.getElementById('rg-canvas').innerHTML = 'No reachability graph computed yet.';
+  renderRgStats(null);
+}
+
+rgCompute.addEventListener('click', computeAndShowReachability);
+rgHighlight.addEventListener('change', () => { if (state.rg) renderReachabilityGraph(state.rg); });
+rgLayoutSel.addEventListener('change', () => { if (state.rg) renderReachabilityGraph(state.rg); });
+document.getElementById('rg-export-json').addEventListener('click', exportJson);
+document.getElementById('rg-export-png').addEventListener('click', exportRgPng);
+document.getElementById('rg-export-svg').addEventListener('click', exportRgSvg);
+collapseBtn.addEventListener('click', () => {
+  state.bottomCollapsed = !state.bottomCollapsed;
+  render(); persist();
+});
+
+// ============================================================
+// REACHABILITY SEARCH DIALOG
+// ============================================================
+const searchDialog = document.getElementById('search-dialog');
+rgSearchBtn.addEventListener('click', () => {
+  if (state.net.places.length === 0) { banner('Add some places first.', 'info'); return; }
+  const list = searchDialog.querySelector('.place-list');
+  list.innerHTML = state.net.places
+    .slice().sort((a, b) => compareIds(a.id, b.id))
+    .map(p => `<label><input type="checkbox" data-id="${escapeHtml(p.id)}"> ${escapeHtml(p.name)}<small> (${escapeHtml(p.id)})</small></label>`)
+    .join('');
+  searchDialog.querySelector('.result').textContent = '';
+  searchDialog.showModal();
+});
+searchDialog.querySelector('.close-btn').addEventListener('click', () => searchDialog.close());
+searchDialog.querySelector('.find-btn').addEventListener('click', () => {
+  const checked = [...searchDialog.querySelectorAll('input[type=checkbox]:checked')].map(c => c.dataset.id);
+  const target = new Set(checked);
+  const seq = findFiringSequence(state.net, target);
+  const result = searchDialog.querySelector('.result');
+  if (seq === null) {
+    result.textContent = '✗ Target ' + formatMarking(state.net, target) + ' is NOT reachable.';
+    result.style.color = '#dc2626';
+  } else if (seq.length === 0) {
+    result.textContent = '✓ Target IS the initial marking (no transitions needed).';
+    result.style.color = '#16a34a';
+  } else {
+    const names = seq.map(tid => (state.net.transitions.find(x => x.id === tid) || { label: tid }).label);
+    result.innerHTML = '✓ Shortest firing sequence (' + seq.length + ' steps): <strong>' +
+      names.map(escapeHtml).join(' → ') + '</strong>';
+    result.style.color = '#16a34a';
+  }
+});
+searchDialog.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); searchDialog.querySelector('.find-btn').click(); }
+});
+
+// ============================================================
+// HELP DIALOG
+// ============================================================
+const helpDialog = document.getElementById('help-dialog');
+function openHelp() { helpDialog.showModal(); }
+helpDialog.querySelector('.close-btn').addEventListener('click', () => helpDialog.close());
+
+// ============================================================
+// EXPORTS
+// ============================================================
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function escapeDot(s) { return String(s).replace(/(["\\])/g, '\\$1'); }
+function escapeTikzText(s) { return String(s).replace(/([#$%&_{}^~\\])/g, '\\$1'); }
+function downloadFile(name, content, mime) {
+  const url = URL.createObjectURL(new Blob([content], { type: mime }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function safeFilename(s) { return String(s).replace(/[^a-zA-Z0-9._-]+/g, '_') || 'petri-net'; }
+
+function exportJson() {
+  const rg = state.rg || buildReachabilityGraph(state.net);
+  const data = {
+    netName: state.netName, generatedAt: new Date().toISOString(), tool: 'petri-netz-tool',
+    net: netToJson(state.net),
+    reachabilityGraph: {
+      markingFormat: 'tuple-of-place-names',
+      nodes: rg.nodes.map((n, i) => ({
+        id: 'M' + i,
+        marking: n.marking.map(pid => (state.net.places.find(x => x.id === pid) || { name: pid }).name),
+        markingPlaceIds: n.marking,
+        markingKey: n.key,
+        isInitial: n.isInitial,
+        isDeadlock: n.isDeadlock
+      })),
+      edges: rg.edges.map(e => {
+        const fromIdx = rg.nodes.findIndex(n => n.key === e.from);
+        const toIdx = rg.nodes.findIndex(n => n.key === e.to);
+        const t = state.net.transitions.find(x => x.id === e.transition);
+        return { from: 'M' + fromIdx, to: 'M' + toIdx, transition: t ? t.label : e.transition, transitionId: e.transition };
+      }),
+      stats: rg.stats
+    }
+  };
+  downloadFile(safeFilename(state.netName) + '.json', JSON.stringify(data, null, 2), 'application/json');
+  banner('Exported JSON.', 'success');
+}
+
+function exportDot() {
+  const rg = state.rg || buildReachabilityGraph(state.net);
+  const lines = [
+    '// Reachability graph: ' + state.netName,
+    '// Generated by petri-netz-tool on ' + new Date().toISOString(),
+    'digraph reachability {',
+    '  rankdir=LR;',
+    '  node [shape=ellipse, fontname="Helvetica", fontsize=12];',
+    '  edge [fontname="Helvetica", fontsize=10];',
+    ''
+  ];
+  rg.nodes.forEach((n, i) => {
+    const label = formatMarking(state.net, new Set(n.marking));
+    const attrs = [`label="${escapeDot(label)}"`];
+    if (n.isInitial) attrs.push('peripheries=2');
+    if (n.isDeadlock) attrs.push('style=filled', 'fillcolor="lightcoral"');
+    lines.push(`  M${i} [${attrs.join(', ')}];`);
+  });
+  lines.push('');
+  rg.edges.forEach(e => {
+    const fromIdx = rg.nodes.findIndex(n => n.key === e.from);
+    const toIdx = rg.nodes.findIndex(n => n.key === e.to);
+    const t = state.net.transitions.find(x => x.id === e.transition);
+    lines.push(`  M${fromIdx} -> M${toIdx} [label="${escapeDot(t ? t.label : e.transition)}"];`);
+  });
+  lines.push('}');
+  downloadFile(safeFilename(state.netName) + '.dot', lines.join('\n'), 'text/plain');
+  banner('Exported DOT. Render with `dot -Tpng file.dot -o file.png`.', 'success');
+}
+
+function exportTikz() {
+  const rg = state.rg || buildReachabilityGraph(state.net);
+  const levels = bfsLevels(rg);
+  const lines = [
+    '% Reachability graph for net: ' + state.netName,
+    '% Generated by petri-netz-tool on ' + new Date().toISOString(),
+    '% Requires: \\usepackage{tikz}',
+    '%           \\usetikzlibrary{arrows.meta, positioning}',
+    '\\begin{tikzpicture}[',
+    '  state/.style={circle, draw, minimum size=1cm, font=\\small, inner sep=2pt},',
+    '  initial/.style={double, very thick},',
+    '  deadlock/.style={fill=red!25},',
+    '  every edge/.style={draw, ->, > = Stealth, font=\\scriptsize}',
+    ']'
+  ];
+  rg.nodes.forEach((n, i) => {
+    const lv = levels[i] || { level: 0, col: i };
+    const x = lv.col * 3, y = -lv.level * 2.2;
+    const cls = ['state'];
+    if (n.isInitial) cls.push('initial');
+    if (n.isDeadlock) cls.push('deadlock');
+    const ids = [...new Set(n.marking)].sort(compareIds);
+    const names = ids.map(pid => escapeTikzText((state.net.places.find(x => x.id === pid) || { name: pid }).name));
+    const inner = names.length === 0 ? '\\emptyset' : '(' + names.join(', ') + ')';
+    lines.push(`  \\node[${cls.join(', ')}] (M${i}) at (${x.toFixed(2)},${y.toFixed(2)}) {$${inner}$};`);
+  });
+  lines.push('');
+  rg.edges.forEach(e => {
+    const fromIdx = rg.nodes.findIndex(n => n.key === e.from);
+    const toIdx = rg.nodes.findIndex(n => n.key === e.to);
+    const t = state.net.transitions.find(x => x.id === e.transition);
+    const label = escapeTikzText(t ? t.label : e.transition);
+    if (fromIdx === toIdx) lines.push(`  \\draw (M${fromIdx}) edge [loop above] node {$${label}$} (M${toIdx});`);
+    else lines.push(`  \\draw (M${fromIdx}) edge [bend left=12] node[above, sloped] {$${label}$} (M${toIdx});`);
+  });
+  lines.push('\\end{tikzpicture}');
+  downloadFile(safeFilename(state.netName) + '.tex', lines.join('\n'), 'text/plain');
+  banner('Exported TikZ.', 'success');
+}
+
+// PNG export — grab the vis-network canvas, composite onto a white background
+// so the PNG isn't transparent, then download.
+function exportRgPng() {
+  if (!state.rg) { banner('Compute the reachability graph first (press G).', 'info'); return; }
+  if (!state.visNetwork) { banner('Reachability graph not rendered.', 'error'); return; }
+
+  state.visNetwork.fit({ animation: false });
+
+  setTimeout(() => {
+    const src = state.visNetwork.canvas && state.visNetwork.canvas.frame && state.visNetwork.canvas.frame.canvas;
+    if (!src) { banner('Canvas not available.', 'error'); return; }
+    const out = document.createElement('canvas');
+    out.width = src.width; out.height = src.height;
+    const ctx = out.getContext('2d');
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.drawImage(src, 0, 0);
+    out.toBlob(blob => {
+      if (!blob) { banner('PNG encode failed.', 'error'); return; }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = safeFilename(state.netName) + '-reachability.png';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      banner('Exported PNG.', 'success');
+    }, 'image/png');
+  }, 80);
+}
+
+// SVG export — render the reachability graph as a self-contained SVG using
+// dagre for layout (same engine as the on-screen view). Independent of
+// vis-network, so the output is clean vector geometry with edge routing
+// that goes around node boxes.
+function exportRgSvg() {
+  if (!state.rg) { banner('Compute the reachability graph first (press G).', 'info'); return; }
+  if (typeof dagre === 'undefined') { banner('Layout engine (dagre) not available.', 'error'); return; }
+  const rg = state.rg;
+  const layoutMode = rgLayoutSel.value;
+  const direction = layoutMode === 'left-right' ? 'LR' : 'TB';
+
+  const labels = rg.nodes.map(n => {
+    const glyph = n.isDeadlock ? '⊘ ' : (n.isInitial ? '★ ' : '');
+    return glyph + formatMarking(state.net, new Set(n.marking));
+  });
+
+  const g = new dagre.graphlib.Graph({ multigraph: true });
+  g.setGraph({
+    rankdir: direction,
+    nodesep: 44, edgesep: 14, ranksep: 78,
+    marginx: 30, marginy: 30,
+    ranker: 'network-simplex'
+  });
+  g.setDefaultEdgeLabel(() => ({}));
+
+  rg.nodes.forEach((n, i) => {
+    const w = Math.max(82, labels[i].length * 8 + 24);
+    g.setNode('M' + i, { width: w, height: 38 });
+  });
+  rg.edges.forEach((e, i) => {
+    const fi = rg.nodes.findIndex(n => n.key === e.from);
+    const ti = rg.nodes.findIndex(n => n.key === e.to);
+    if (fi === ti) return;
+    const t = state.net.transitions.find(x => x.id === e.transition);
+    g.setEdge('M' + fi, 'M' + ti, { _label: t ? t.label : e.transition }, 'E' + i);
+  });
+
+  try { dagre.layout(g); }
+  catch (err) { banner('SVG layout failed: ' + err.message, 'error'); return; }
+
+  const gg = g.graph();
+  const W = Math.ceil(gg.width || 800), H = Math.ceil(gg.height || 600);
+
+  const xml = [];
+  xml.push('<?xml version="1.0" encoding="UTF-8"?>');
+  xml.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="ui-monospace, Menlo, monospace">`);
+  xml.push('<defs>');
+  xml.push('<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">');
+  xml.push('<path d="M 0 0 L 10 5 L 0 10 z" fill="#374151"/>');
+  xml.push('</marker>');
+  xml.push('</defs>');
+  xml.push(`<rect width="${W}" height="${H}" fill="white"/>`);
+
+  // Edges (dagre-routed)
+  g.edges().forEach(eid => {
+    const e = g.edge(eid);
+    const pts = e.points;
+    if (!pts || pts.length === 0) return;
+    let d = `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
+    if (pts.length === 2) {
+      d += ` L ${pts[1].x.toFixed(2)} ${pts[1].y.toFixed(2)}`;
+    } else {
+      // Quadratic Bezier through control points for a smooth curve
+      for (let i = 1; i < pts.length - 1; i++) {
+        const cp = pts[i], nx = pts[i + 1];
+        if (i === pts.length - 2) {
+          d += ` Q ${cp.x.toFixed(2)} ${cp.y.toFixed(2)} ${nx.x.toFixed(2)} ${nx.y.toFixed(2)}`;
+        } else {
+          const midX = (cp.x + nx.x) / 2, midY = (cp.y + nx.y) / 2;
+          d += ` Q ${cp.x.toFixed(2)} ${cp.y.toFixed(2)} ${midX.toFixed(2)} ${midY.toFixed(2)}`;
+        }
+      }
+    }
+    xml.push(`<path d="${d}" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>`);
+
+    if (e._label) {
+      const mid = pts[Math.floor(pts.length / 2)];
+      const lbl = escapeHtml(e._label);
+      const tw = e._label.length * 6.8;
+      const pad = 4;
+      xml.push(`<rect x="${(mid.x - tw / 2 - pad).toFixed(2)}" y="${(mid.y - 9).toFixed(2)}" width="${(tw + 2 * pad).toFixed(2)}" height="18" fill="white" rx="3"/>`);
+      xml.push(`<text x="${mid.x.toFixed(2)}" y="${(mid.y + 4).toFixed(2)}" text-anchor="middle" font-size="11" fill="#374151">${lbl}</text>`);
+    }
+  });
+
+  // Self-loops (not laid out by dagre)
+  rg.edges.forEach(e => {
+    const fi = rg.nodes.findIndex(n => n.key === e.from);
+    const ti = rg.nodes.findIndex(n => n.key === e.to);
+    if (fi !== ti) return;
+    const dn = g.node('M' + fi);
+    if (!dn) return;
+    const cx = dn.x, cy = dn.y - dn.height / 2 - 20;
+    const r = 14;
+    const t = state.net.transitions.find(x => x.id === e.transition);
+    const lbl = escapeHtml(t ? t.label : e.transition);
+    xml.push(`<path d="M ${(cx - r).toFixed(2)} ${(cy + r).toFixed(2)} A ${r} ${r} 0 1 1 ${(cx + r).toFixed(2)} ${(cy + r).toFixed(2)}" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>`);
+    xml.push(`<text x="${cx.toFixed(2)}" y="${(cy - 4).toFixed(2)}" text-anchor="middle" font-size="11" fill="#374151">${lbl}</text>`);
+  });
+
+  // Nodes
+  rg.nodes.forEach((n, i) => {
+    const dn = g.node('M' + i);
+    if (!dn) return;
+    const x = dn.x - dn.width / 2, y = dn.y - dn.height / 2;
+    let fill = '#f5f5f5', stroke = '#888', strokeWidth = 1;
+    if (n.isInitial) { fill = '#dbeafe'; stroke = '#2563eb'; strokeWidth = 3; }
+    if (n.isDeadlock) { fill = '#fee2e2'; stroke = '#dc2626'; strokeWidth = 1; }
+    xml.push(`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${dn.width.toFixed(2)}" height="${dn.height.toFixed(2)}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}"/>`);
+    xml.push(`<text x="${dn.x.toFixed(2)}" y="${(dn.y + 5).toFixed(2)}" text-anchor="middle" font-size="14" fill="#1f2937">${escapeHtml(labels[i])}</text>`);
+  });
+
+  xml.push('</svg>');
+  downloadFile(safeFilename(state.netName) + '-reachability.svg', xml.join('\n'), 'image/svg+xml');
+  banner('Exported SVG.', 'success');
+}
+
+function bfsLevels(rg) {
+  const lev = {}, colCount = {};
+  const init = rg.nodes.findIndex(n => n.isInitial);
+  if (init === -1) { rg.nodes.forEach((n, i) => { lev[i] = { level: 0, col: i }; }); return lev; }
+  const v = new Set([init]); const q = [[init, 0]];
+  while (q.length) {
+    const [idx, l] = q.shift();
+    if (!(l in colCount)) colCount[l] = 0;
+    lev[idx] = { level: l, col: colCount[l]++ };
+    const node = rg.nodes[idx];
+    for (const e of rg.edges.filter(e => e.from === node.key)) {
+      const c = rg.nodes.findIndex(n => n.key === e.to);
+      if (c !== -1 && !v.has(c)) { v.add(c); q.push([c, l + 1]); }
+    }
+  }
+  let mx = Math.max(0, ...Object.values(lev).map(l => l.level));
+  rg.nodes.forEach((n, i) => {
+    if (!(i in lev)) { mx++; colCount[mx] = 0; lev[i] = { level: mx, col: colCount[mx]++ }; }
+  });
+  return lev;
+}
+
+// ============================================================
+// IMPORT
+// ============================================================
+function importJsonFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!data || !data.net) throw new Error('Missing "net" object.');
+      pushHistory();
+      state.netName = data.netName || file.name.replace(/\.json$/i, '') || 'imported';
+      state.net = netFromJson(data.net);
+      state.current = new Set(); state.simHistory = [];
+      state.selectedId = null; state.arcStart = null;
+      state.rg = null;
+      if (state.visNetwork) { state.visNetwork.destroy(); state.visNetwork = null; }
+      resetRgUI();
+      render(); persist();
+      banner('Imported "' + state.netName + '".', 'success');
+      setTimeout(fitToContent, 30);
+    } catch (err) {
+      banner('Import failed: ' + err.message, 'error');
+    }
+  };
+  reader.readAsText(file);
+}
+
+// ============================================================
+// BANNER
+// ============================================================
+let bannerTimer = null;
+function banner(msg, kind) {
+  const old = document.querySelector('.banner-warn'); if (old) old.remove();
+  const el = document.createElement('div');
+  el.className = 'banner-warn' + (kind ? ' ' + kind : '');
+  el.textContent = msg;
+  document.body.appendChild(el);
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => el.remove(), 3000);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+function init() {
+  if (!loadPersisted() || state.net.places.length === 0) {
+    state.netName = 'producer-consumer';
+    state.net.places.push(
+      { id: 'p1', name: 'ready', x: 220, y: 240 },
+      { id: 'p2', name: 'busy', x: 500, y: 240 }
+    );
+    state.net.transitions.push(
+      { id: 't1', label: 'start', x: 360, y: 170 },
+      { id: 't2', label: 'finish', x: 360, y: 310 }
+    );
+    state.net.arcs.push(
+      { id: 'a1', from: 'p1', to: 't1' },
+      { id: 'a2', from: 't1', to: 'p2' },
+      { id: 'a3', from: 'p2', to: 't2' },
+      { id: 'a4', from: 't2', to: 'p1' }
+    );
+    state.net.initial = new Set(['p1']);
+    persist();
+  }
+  render();
+}
+
+init();
+</script>
+</body>
+</html>
